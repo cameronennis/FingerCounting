@@ -32,7 +32,6 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
-IMAGES_DIR = DATA_DIR / "images"
 LABELS_CSV = DATA_DIR / "labels.csv"
 HAND_MODEL_PATH = PROJECT_DIR / "models" / "hand_landmarker.task"
 CLASSIFIER_PATH = PROJECT_DIR / "models" / "finger_mlp.pt"
@@ -212,8 +211,12 @@ def normalize_landmarks(landmarks: np.ndarray, handedness: str, img_w: int, img_
       2. Shift so the wrist (point 0) is at (0, 0, 0): where the hand is on
          screen no longer matters.
       3. Mirror left hands so every hand looks like a right hand: either hand works.
-      4. Scale so the farthest point from the wrist is 1 unit away: how close
-         the hand is to the camera no longer matters.
+      4. Rotate (within the image plane) so the line from the wrist to the base
+         of the middle finger points straight up: tilting or turning the hand
+         upside down no longer matters.
+      5. Scale so the palm (wrist to middle-finger base) is 1 unit long: how
+         close the hand is to the camera no longer matters, but how far the
+         fingers extend still does.
     """
     pts = landmarks.astype(np.float32).copy()
     pts[:, 0] *= img_w
@@ -225,7 +228,19 @@ def normalize_landmarks(landmarks: np.ndarray, handedness: str, img_w: int, img_
     if handedness == "Left":
         pts[:, 0] *= -1         # mirror left to right
 
-    size = np.linalg.norm(pts, axis=1).max()
+    # Rotate around the wrist so point 9 (middle finger base) ends up straight
+    # above it. In image coordinates y grows downward, so "up" is the angle -90°.
+    # Only x and y turn; z (depth) stays as it is.
+    current_angle = np.arctan2(pts[9, 1], pts[9, 0])
+    turn = -np.pi / 2 - current_angle
+    cos_t, sin_t = np.cos(turn), np.sin(turn)
+    x, y = pts[:, 0].copy(), pts[:, 1].copy()
+    pts[:, 0] = x * cos_t - y * sin_t
+    pts[:, 1] = x * sin_t + y * cos_t
+
+    # Palm length (wrist to middle-finger base) stays the same however the
+    # fingers bend, so a fist stays small and an open hand stays long.
+    size = np.linalg.norm(pts[9])
     if size > 0:
         pts /= size
 

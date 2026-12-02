@@ -1,9 +1,8 @@
 """Collect training data.
 
 Hold up a number of fingers and press that number (0-5) on the keyboard.
-Each press saves:
-  - the camera photo   -> data/images/<number>/<name>.jpg
-  - one row of data    -> data/labels.csv (label + all 21 joint positions)
+Each press saves one row to data/labels.csv: the label plus all 21 joint
+positions. No photos are saved, only the numbers the model trains on.
 
 Keys:
   0-5   save a sample with that label (hold the key down for a quick burst)
@@ -20,12 +19,12 @@ from datetime import datetime
 import cv2
 
 from common import (
-    GREEN, IMAGES_DIR, LABELS_CSV, NUM_CLASSES, NUM_LANDMARKS, RED, WHITE, WINDOW_NAME,
+    GREEN, LABELS_CSV, NUM_CLASSES, NUM_LANDMARKS, RED, WHITE, WINDOW_NAME,
     FPSCounter, HandTracker, draw_hand_debug, draw_text, camera_index_from_args, open_camera, read_mirrored,
 )
 
 CSV_HEADER = (
-    ["filename", "label", "handedness", "hand_score", "img_w", "img_h", "timestamp"]
+    ["label", "handedness", "hand_score", "img_w", "img_h", "timestamp"]
     + [f"{axis}{i}" for i in range(NUM_LANDMARKS) for axis in "xyz"]
 )
 FLASH_SECONDS = 0.25
@@ -42,15 +41,9 @@ def load_counts() -> list[int]:
 
 
 def save_sample(frame, hand, label: int, csv_writer):
-    """Write the photo to its label's folder and append a row to labels.csv."""
-    now = datetime.now()
-    name = now.strftime("%Y%m%d_%H%M%S_%f") + ".jpg"
-    rel_path = f"images/{label}/{name}"
-    (IMAGES_DIR / str(label)).mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(IMAGES_DIR / str(label) / name), frame)
-
-    h, w = frame.shape[:2]
-    row = [rel_path, label, hand.handedness, f"{hand.score:.4f}", w, h, now.isoformat()]
+    """Append one row to labels.csv: label, hand info, image size and joint positions."""
+    h, w = frame.shape[:2]      # needed later to convert positions to pixel units
+    row = [label, hand.handedness, f"{hand.score:.4f}", w, h, datetime.now().isoformat()]
     row += [f"{v:.6f}" for v in hand.landmarks.reshape(-1)]
     csv_writer.writerow(row)
 
@@ -76,7 +69,6 @@ def main():
             if frame is None:
                 continue
             hand = tracker.process(frame)
-            clean = frame.copy()           # the photo we save, without any overlay
             current_fps = fps.tick()
 
             # Keyboard
@@ -90,7 +82,7 @@ def main():
                 if hand is None:
                     flash_color, flash_text = RED, "No hand detected - not saved"
                 else:
-                    save_sample(clean, hand, label, writer)
+                    save_sample(frame, hand, label, writer)
                     csv_file.flush()       # write to disk now, in case of a crash
                     counts[label] += 1
                     flash_color, flash_text = GREEN, f"Saved {label}  (#{counts[label]})"

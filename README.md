@@ -22,7 +22,7 @@ The first run downloads Google's hand model (~8 MB) into `models/`.
 
 ## Usage
 
-1. **Collect:** `.venv/bin/python collect.py`. Hold up fingers and press the matching key (`0`–`5`) to save a sample. Aim for 50+ per number, with varied angles and distances.
+1. **Collect:** `.venv/bin/python collect.py`. Hold up fingers and press the matching key (`0`–`5`) to save a sample. Aim for 50+ per number, with varied angles and distances. No photos are saved: each sample is just the label and the 21 joint positions, added as a row to `data/labels.csv`.
 2. **Train:** `.venv/bin/python train.py`. Prints test accuracy and a confusion table.
 3. **Test live:** `.venv/bin/python live.py`.
 

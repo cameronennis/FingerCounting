@@ -2,7 +2,7 @@
 .venv/
 __pycache__/
 
-# Training data: photos of you + their joint positions
+# Training data: your hand joint positions
 data/
 
 # Model files
